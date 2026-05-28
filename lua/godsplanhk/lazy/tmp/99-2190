@@ -1,0 +1,4 @@
+		vim.keymap.set("n", "<leader>pcf", function()
+			local word = vim.fn.expand("<cword>")
+			builtin.grep_string({ search = word, cwd = vim.fn.expand("%:p:h") })
+		end)

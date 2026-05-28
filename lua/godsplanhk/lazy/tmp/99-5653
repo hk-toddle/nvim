@@ -1,0 +1,4 @@
+		vim.keymap.set("v", "<leader>cfs", function()
+			local text = vim.fn.getregion(vim.fn.getpos("."), vim.fn.getpos("v"), { type = "v" })
+			builtin.find_files({ search_file = table.concat(text, " ") })
+		end)

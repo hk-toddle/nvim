@@ -52,3 +52,20 @@ vim.keymap.set("n", "<leader>cf", "<cmd>let @+ = expand(\"%\")<CR>")
 vim.keymap.set("n", "<leader><leader>", function()
 	vim.cmd("so")
 end)
+vim.keymap.set("n", '<C-t>h', "<cmd>tabprevious<CR>" )
+vim.keymap.set("n", '<C-t>l', "<cmd>tabnext<CR>" )
+vim.keymap.set("n", '<C-t>n', "<cmd>tabnew<CR>" )
+
+vim.api.nvim_create_user_command("FindCall", function(opts)
+  local arg = opts.args
+  local cmd = string.format(
+    [[ast-grep run --pattern "functionCall($$$ARGS)" --where "ARGS.some(a => a.text() == \"%s\")" --lang js --color never]],
+    arg
+  )
+
+  vim.fn.setqflist({}, ' ', {
+    title = 'ast-grep search',
+    lines = vim.fn.systemlist(cmd),
+  })
+  vim.cmd("copen")
+end, { nargs = 1 })
