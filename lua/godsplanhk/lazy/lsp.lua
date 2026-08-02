@@ -1,14 +1,3 @@
-local root_files = {
-	".luarc.json",
-	".luarc.jsonc",
-	".luacheckrc",
-	".stylua.toml",
-	"stylua.toml",
-	"selene.toml",
-	"selene.yml",
-	".git",
-}
-
 return {
 	"neovim/nvim-lspconfig",
 	dependencies = {
@@ -34,57 +23,44 @@ return {
 			vim.lsp.protocol.make_client_capabilities(),
 			cmp_lsp.default_capabilities()
 		)
-        vim.lsp.set_log_level("off");
+		vim.lsp.set_log_level("off")
 
 		require("fidget").setup({})
+
+		vim.lsp.config("*", { capabilities = capabilities })
+
+		vim.lsp.config("lua_ls", {
+			settings = {
+				Lua = {
+					runtime = { version = "LuaJIT" },
+					diagnostics = { globals = { "vim" } },
+					format = {
+						enable = true,
+						-- NOTE: the value should be STRING!!
+						defaultConfig = {
+							indent_style = "space",
+							indent_size = "2",
+						},
+					},
+				},
+			},
+		})
+
+		vim.lsp.config("ts_ls", {
+			root_dir = function(bufnr, on_dir)
+				local root = vim.fs.root(bufnr, { "jsconfig.json", "tsconfig.json", "package.json" })
+				if not root or vim.uv.fs_stat(root .. "/.nolsp") then
+					return
+				end
+				on_dir(root)
+			end,
+		})
+
 		require("mason").setup()
 		require("mason-lspconfig").setup({
 			ensure_installed = {
 				"ts_ls",
 				"lua_ls",
-			},
-			handlers = {
-				function(server_name) -- default handler (optional)
-					require("lspconfig")[server_name].setup({
-						capabilities = capabilities,
-					})
-				end,
-
-				["ts_ls"] = function()
-					local lspconfig = require("lspconfig")
-					local util = lspconfig.util
-
-					lspconfig.ts_ls.setup({
-						capabilities = capabilities,
-						root_dir = function(fname)
-							if util.path.exists(util.path.join(fname, ".nolsp")) then
-								return nil
-							end
-							return util.root_pattern("jsconfig.json", "tsconfig.json", "package.json")
-						end,
-						single_file_support = false,
-					})
-				end,
-
-				["lua_ls"] = function()
-					local lspconfig = require("lspconfig")
-					lspconfig.lua_ls.setup({
-						capabilities = capabilities,
-						settings = {
-							Lua = {
-								format = {
-									enable = true,
-									-- Put format options here
-									-- NOTE: the value should be STRING!!
-									defaultConfig = {
-										indent_style = "space",
-										indent_size = "2",
-									},
-								},
-							},
-						},
-					})
-				end,
 			},
 		})
 
@@ -123,8 +99,8 @@ return {
 
 		vim.diagnostic.config({
 			update_in_insert = true,
-            signs = true,
-            underline = true,
+			signs = true,
+			underline = true,
 			float = {
 				focusable = false,
 				style = "minimal",

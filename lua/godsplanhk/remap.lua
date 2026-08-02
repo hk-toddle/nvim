@@ -1,7 +1,7 @@
 vim.g.mapleader = " "
-local explore_at_file = '<Cmd>lua MiniFiles.open(vim.api.nvim_buf_get_name(0))<CR>'
-vim.keymap.set("n", "<leader>pv", '<Cmd>lua MiniFiles.open()<CR>')
-vim.keymap.set("n", "<leader>fv", explore_at_file);
+local explore_at_file = "<Cmd>lua MiniFiles.open(vim.api.nvim_buf_get_name(0))<CR>"
+vim.keymap.set("n", "<leader>pv", "<Cmd>lua MiniFiles.open()<CR>")
+vim.keymap.set("n", "<leader>fv", explore_at_file)
 
 vim.keymap.set("v", "J", ":m '>+1<CR>gv=gv")
 vim.keymap.set("v", "K", ":m '<-2<CR>gv=gv")
@@ -47,25 +47,79 @@ vim.keymap.set("n", "<leader>ca", function()
 	require("cellular-automaton").start_animation("make_it_rain")
 end)
 
-vim.keymap.set("n", "<leader>cf", "<cmd>let @+ = expand(\"%\")<CR>")
+vim.keymap.set("n", "<leader>cf", '<cmd>let @+ = expand("%")<CR>')
 
 vim.keymap.set("n", "<leader><leader>", function()
 	vim.cmd("so")
 end)
-vim.keymap.set("n", '<C-t>h', "<cmd>tabprevious<CR>" )
-vim.keymap.set("n", '<C-t>l', "<cmd>tabnext<CR>" )
-vim.keymap.set("n", '<C-t>n', "<cmd>tabnew<CR>" )
+vim.keymap.set("n", "<C-t>h", "<cmd>tabprevious<CR>")
+vim.keymap.set("n", "<C-t>l", "<cmd>tabnext<CR>")
+vim.keymap.set("n", "<C-t>n", "<cmd>tabnew<CR>")
+
+vim.keymap.set("n", "<leader>qa", function()
+	local current_line = vim.api.nvim_win_get_cursor(0)[1]
+	local bufnr = vim.api.nvim_get_current_buf()
+	local text = vim.api.nvim_get_current_line()
+
+	-- Append the entry to the quickfix list
+	vim.fn.setqflist({ { bufnr = bufnr, lnum = current_line, text = text } }, "a")
+	print("Line added to quickfix list!")
+end, { desc = "Add current line to quickfix" })
 
 vim.api.nvim_create_user_command("FindCall", function(opts)
-  local arg = opts.args
-  local cmd = string.format(
-    [[ast-grep run --pattern "functionCall($$$ARGS)" --where "ARGS.some(a => a.text() == \"%s\")" --lang js --color never]],
-    arg
-  )
+	local arg = opts.args
+	local cmd = string.format(
+		[[ast-grep run --pattern "functionCall($$$ARGS)" --where "ARGS.some(a => a.text() == \"%s\")" --lang js --color never]],
+		arg
+	)
 
-  vim.fn.setqflist({}, ' ', {
-    title = 'ast-grep search',
-    lines = vim.fn.systemlist(cmd),
-  })
-  vim.cmd("copen")
+	vim.fn.setqflist({}, " ", {
+		title = "ast-grep search",
+		lines = vim.fn.systemlist(cmd),
+	})
+	vim.cmd("copen")
 end, { nargs = 1 })
+
+-- :DiffPair  -> open the first two DISTINCT files in the quickfix list as a
+--              2-pane vertical diff in a NEW TAB (left = file 1, right = file 2).
+-- :DiffPair! -> tear the diff down (diffoff! + close the diff tab).
+vim.api.nvim_create_user_command("DiffPair", function(opts)
+	if opts.bang then
+		vim.cmd("diffoff!")
+		if vim.fn.tabpagenr("$") > 1 then
+			vim.cmd("tabclose")
+		else
+			vim.cmd("only")
+		end
+		return
+	end
+
+	local files, seen = {}, {}
+	for _, item in ipairs(vim.fn.getqflist()) do
+		if item.bufnr and item.bufnr > 0 then
+			local name = vim.api.nvim_buf_get_name(item.bufnr)
+			if name ~= "" and not seen[name] then
+				seen[name] = true
+				files[#files + 1] = name
+			end
+		end
+	end
+
+	if #files < 2 then
+		vim.notify("DiffPair: need at least 2 distinct files in the quickfix list", vim.log.levels.WARN)
+		return
+	end
+
+	local ok, err = pcall(function()
+		vim.cmd("tabedit " .. vim.fn.fnameescape(files[1]))
+		vim.cmd("vertical diffsplit " .. vim.fn.fnameescape(files[2]))
+		vim.cmd("wincmd h")
+		vim.cmd("normal! gg")
+	end)
+	if not ok then
+		vim.notify("DiffPair: " .. tostring(err), vim.log.levels.ERROR)
+	end
+end, { bang = true, desc = "Diff first two distinct files in the quickfix list side-by-side (new tab)" })
+
+vim.keymap.set("n", "<leader>dp", "<cmd>DiffPair<CR>", { desc = "Diff pair from quickfix" })
+vim.keymap.set("n", "<leader>dP", "<cmd>DiffPair!<CR>", { desc = "Tear down diff pair" })

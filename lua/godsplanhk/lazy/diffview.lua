@@ -1,4 +1,4 @@
 return {
-	"sindrets/diffview.nvim",
-	dependencies = { "nvim-lua/plenary.nvim" },
+	"dlyongemallo/diffview-plus.nvim",
+	version = "*",
 }

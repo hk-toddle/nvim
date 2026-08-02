@@ -99,10 +99,27 @@ return {
             _99.view_logs();
         end)
 		vim.keymap.set("n", "<leader>9m", function()
-			require("99.extensions.telescope").select_model()
+			local pickers = require("99.extensions.pickers")
+			pickers.get_models(nil, function(models, current)
+				vim.ui.select(models, {
+					prompt = "99: Select Model (current: " .. current .. ")",
+				}, function(choice)
+					if choice then
+						pickers.on_model_selected(choice)
+					end
+				end)
+			end)
 		end)
 		vim.keymap.set("n", "<leader>9p", function()
-			require("99.extensions.telescope").select_provider()
+			local pickers = require("99.extensions.pickers")
+			local providers = pickers.get_providers()
+			vim.ui.select(providers.names, {
+				prompt = "99: Select Provider (current: " .. providers.current .. ")",
+			}, function(choice)
+				if choice then
+					pickers.on_provider_selected(choice, providers.lookup)
+				end
+			end)
 		end)
 	end,
 }
