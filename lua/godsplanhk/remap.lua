@@ -121,5 +121,48 @@ vim.api.nvim_create_user_command("DiffPair", function(opts)
 	end
 end, { bang = true, desc = "Diff first two distinct files in the quickfix list side-by-side (new tab)" })
 
+local style_exts = { ".scss", ".module.scss", ".css", ".module.css", ".sass", ".less" }
+local code_exts = { ".js", ".jsx", ".ts", ".tsx", ".vue", ".svelte" }
+
+local function strip_ext(name)
+	return (name:gsub("%.module%.s?css$", ""):gsub("%.%w+$", ""))
+end
+
+local function find_sibling(path, exts)
+	local dir = vim.fn.fnamemodify(path, ":h")
+	local stem = strip_ext(vim.fn.fnamemodify(path, ":t"))
+	for _, ext in ipairs(exts) do
+		local candidate = dir .. "/" .. stem .. ext
+		if vim.fn.filereadable(candidate) == 1 then
+			return candidate
+		end
+	end
+end
+
+vim.keymap.set("n", "<leader>vs", function()
+	local path = vim.api.nvim_buf_get_name(0)
+	if path == "" then
+		vim.notify("No file in current buffer", vim.log.levels.WARN)
+		return
+	end
+
+	local is_style = path:match("%.s?[ca]ss$") or path:match("%.less$")
+	local target = find_sibling(path, is_style and code_exts or style_exts)
+
+	if not target then
+		vim.notify("No sibling " .. (is_style and "component" or "stylesheet") .. " found", vim.log.levels.WARN)
+		return
+	end
+
+	for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+		if vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(win)) == target then
+			vim.api.nvim_set_current_win(win)
+			return
+		end
+	end
+
+	vim.cmd("vsplit " .. vim.fn.fnameescape(target))
+end, { desc = "Open sibling stylesheet in vertical split" })
+
 vim.keymap.set("n", "<leader>dp", "<cmd>DiffPair<CR>", { desc = "Diff pair from quickfix" })
 vim.keymap.set("n", "<leader>dP", "<cmd>DiffPair!<CR>", { desc = "Tear down diff pair" })
